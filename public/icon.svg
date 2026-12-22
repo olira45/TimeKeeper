@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="TruckClock">
+  <rect width="512" height="512" rx="112" fill="#101828"/>
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#D95D1E" stroke-width="34"/>
+  <circle cx="256" cy="256" r="118" fill="#FFFFFF"/>
+  <!-- 12, 3, 6, 9 tick marks -->
+  <rect x="247" y="156" width="18" height="28" rx="9" fill="#98A2B3"/>
+  <rect x="328" y="247" width="28" height="18" rx="9" fill="#98A2B3"/>
+  <rect x="247" y="328" width="18" height="28" rx="9" fill="#98A2B3"/>
+  <rect x="156" y="247" width="28" height="18" rx="9" fill="#98A2B3"/>
+  <!-- Clock hands (morning/shift angle) -->
+  <path d="M256 256V184" stroke="#101828" stroke-width="24" stroke-linecap="round"/>
+  <path d="M256 256L310 290" stroke="#D95D1E" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="18" fill="#101828"/>
+</svg>

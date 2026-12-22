@@ -1,0 +1,239 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isSignedIn() && request.auth.uid == workspaceId;
+    }
+
+    function isValidDateStr(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidShiftType(value) {
+      return value == 'morning' || value == 'night';
+    }
+
+    function isValidColorKey(value) {
+      return value == 'amber' || value == 'slate' || value == 'teal' || value == 'rose' || value == 'indigo' || value == 'stone';
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidWorkspace(data, workspaceId) {
+      return data.ownerUid is string
+        && data.ownerUid == workspaceId
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.truckName is string
+        && data.truckName.size() >= 1
+        && data.truckName.size() <= 80
+        && isValidDateStr(data.payPeriodAnchor)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrewMember(data, workspaceId, memberId) {
+      return data.id is string
+        && data.id == memberId
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && data.ownerUid == workspaceId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.ownerUid)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.phone is string
+        && data.phone.size() <= 30
+        && data.email is string
+        && data.email.size() <= 120
+        && data.role is string
+        && data.role.size() <= 40
+        && isValidShiftType(data.defaultShift)
+        && isValidColorKey(data.colorKey)
+        && data.hourlyRate is number
+        && data.hourlyRate >= 0
+        && data.hourlyRate <= 500
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShift(data, workspaceId, shiftId) {
+      return data.id is string
+        && data.id == shiftId
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && data.ownerUid == workspaceId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.ownerUid)
+        && data.memberId is string
+        && isValidId(data.memberId)
+        && data.memberName is string
+        && data.memberName.size() >= 1
+        && data.memberName.size() <= 60
+        && isValidShiftType(data.shiftType)
+        && data.clockInMs is number
+        && data.clockInMs >= 946684800000
+        && data.clockInMs <= 4102444800000
+        && data.clockOutMs is number
+        && data.durationMinutes is number
+        && isValidDateStr(data.payPeriodStart)
+        && data.notes is string
+        && data.notes.size() <= 200
+        && (
+          (data.status == 'active' && data.clockOutMs == 0 && data.durationMinutes == 0) ||
+          (data.status == 'completed'
+            && data.clockOutMs >= data.clockInMs
+            && data.clockOutMs <= data.clockInMs + 86400000
+            && data.durationMinutes >= 0
+            && data.durationMinutes <= 1440)
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Workspaces ----
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isWorkspaceOwner(workspaceId);
+      allow list: if false;
+
+      allow create: if isWorkspaceOwner(workspaceId)
+        && isValidId(workspaceId)
+        && incoming().keys().hasAll(['ownerUid', 'truckName', 'payPeriodAnchor', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerUid', 'truckName', 'payPeriodAnchor', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isWorkspaceOwner(workspaceId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['truckName', 'payPeriodAnchor', 'updatedAt']);
+
+      allow delete: if false;
+
+      // ---- Crew Members Subcollection ----
+      match /crewMembers/{memberId} {
+        allow get: if isValidId(workspaceId) && isValidId(memberId) && isWorkspaceOwner(workspaceId);
+        allow list: if isWorkspaceOwner(workspaceId) && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(memberId)
+          && incoming().keys().hasAll([
+            'id', 'ownerUid', 'name', 'phone', 'email', 'role', 'defaultShift',
+            'colorKey', 'hourlyRate', 'active', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'id', 'ownerUid', 'name', 'phone', 'email', 'role', 'defaultShift',
+            'colorKey', 'hourlyRate', 'active', 'createdAt', 'updatedAt'
+          ])
+          && isValidCrewMember(incoming(), workspaceId, memberId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(memberId)
+          && isValidCrewMember(incoming(), workspaceId, memberId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'phone', 'email', 'role', 'defaultShift', 'colorKey', 'hourlyRate', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(workspaceId) && isValidId(memberId) && isWorkspaceOwner(workspaceId);
+      }
+
+      // ---- Shifts Subcollection ----
+      match /shifts/{shiftId} {
+        allow get: if isValidId(workspaceId) && isValidId(shiftId) && isWorkspaceOwner(workspaceId);
+        allow list: if isWorkspaceOwner(workspaceId) && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(shiftId)
+          && incoming().keys().hasAll([
+            'id', 'ownerUid', 'memberId', 'memberName', 'shiftType',
+            'clockInMs', 'clockOutMs', 'durationMinutes', 'payPeriodStart',
+            'notes', 'status', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'id', 'ownerUid', 'memberId', 'memberName', 'shiftType',
+            'clockInMs', 'clockOutMs', 'durationMinutes', 'payPeriodStart',
+            'notes', 'status', 'createdAt', 'updatedAt'
+          ])
+          && isValidShift(incoming(), workspaceId, shiftId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/crewMembers/$(incoming().memberId));
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(shiftId)
+          && isValidShift(incoming(), workspaceId, shiftId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().memberId == existing().memberId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Clock out an active shift
+            (existing().status == 'active'
+              && incoming().status == 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'clockOutMs', 'durationMinutes', 'notes', 'status', 'updatedAt'
+              ])) ||
+            // Action: Edit shift note or type while active
+            (existing().status == 'active'
+              && incoming().status == 'active'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'notes', 'shiftType', 'updatedAt'
+              ])) ||
+            // Action: Owner correction on a completed shift
+            (existing().status == 'completed'
+              && incoming().status == 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'shiftType', 'clockInMs', 'clockOutMs', 'durationMinutes',
+                'payPeriodStart', 'notes', 'memberName', 'updatedAt'
+              ]))
+          );
+
+        allow delete: if isValidId(workspaceId) && isValidId(shiftId) && isWorkspaceOwner(workspaceId);
+      }
+    }
+  }
+}

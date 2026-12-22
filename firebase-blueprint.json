@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Configuration for a food truck time-clock workspace, owned by a verified signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "truckName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the food truck."
+        },
+        "payPeriodAnchor": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Anchor Thursday date (YYYY-MM-DD) for biweekly pay periods."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was last updated."
+        }
+      },
+      "required": ["ownerUid", "truckName", "payPeriodAnchor", "createdAt", "updatedAt"]
+    },
+    "CrewMember": {
+      "title": "CrewMember",
+      "description": "A food truck crew member who clocks in and out for morning or night shifts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique crew member document ID."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the workspace owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name shown on the clock-in screen."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Phone number for the crew member."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Email address for the crew member."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Station or role on the truck (e.g., Grill, Window, Prep)."
+        },
+        "defaultShift": {
+          "type": "string",
+          "enum": ["morning", "night"],
+          "description": "Preferred default shift for this crew member."
+        },
+        "colorKey": {
+          "type": "string",
+          "enum": ["amber", "slate", "teal", "rose", "indigo", "stone"],
+          "description": "Monogram accent key."
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Optional hourly rate in dollars (0 if unset)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the crew member is shown on the active clock screen."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "phone",
+        "email",
+        "role",
+        "defaultShift",
+        "colorKey",
+        "hourlyRate",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "A single morning or night shift record with clock-in, optional clock-out, and totaled minutes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique shift document ID."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the workspace owner."
+        },
+        "memberId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference to CrewMember document ID."
+        },
+        "memberName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Snapshot of crew member name at shift time."
+        },
+        "shiftType": {
+          "type": "string",
+          "enum": ["morning", "night"],
+          "description": "Morning or night shift classification."
+        },
+        "clockInMs": {
+          "type": "number",
+          "description": "Unix timestamp in milliseconds when the shift started."
+        },
+        "clockOutMs": {
+          "type": "number",
+          "description": "Unix timestamp in milliseconds when the shift ended (0 when active)."
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Total rounded shift duration in minutes (0 when active)."
+        },
+        "payPeriodStart": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Thursday start date (YYYY-MM-DD) of the biweekly pay period."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Optional note for the shift."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Active while clocked in, completed once clocked out."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "memberId",
+        "memberName",
+        "shiftType",
+        "clockInMs",
+        "clockOutMs",
+        "durationMinutes",
+        "payPeriodStart",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Food truck workspace configuration owned by the authenticated user."
+    },
+    "/workspaces/{workspaceId}/crewMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/CrewMember" },
+      "description": "Crew members roster belonging to the workspace."
+    },
+    "/workspaces/{workspaceId}/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Morning and night shift logs belonging to the workspace."
+    }
+  }
+}

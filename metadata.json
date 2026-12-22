@@ -1,0 +1,6 @@
+{
+  "name": "TruckClock",
+  "description": "Food truck crew time clock for morning and night shifts with automatic biweekly Thursday pay-period totals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
